@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MC VTuber — Full Body</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ffffff;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      font-family: sans-serif;
+    }
+    #hud {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 92vh;
+      overflow-y: auto;
+      align-items: stretch;
+      padding: 8px;
+      border-radius: 12px;
+      background: rgba(9, 9, 11, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+    }
+    #hud-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      align-items: stretch;
+    }
+    body.hud-hidden #hud-controls,
+    body.hud-hidden #settings-panel,
+    body.hud-hidden #bg-panel {
+      display: none !important;
+    }
+    #status, button, label {
+      background: #18181b;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      text-align: right;
+    }
+    button { cursor: pointer; }
+    button:hover { background: #27272a; }
+    label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    input[type="range"] { width: 85px; }
+
+    .side-panel {
+      position: fixed;
+      top: 12px;
+      right: 196px;
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      width: 245px;
+      background: #18181b;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    .side-panel.open { display: flex; }
+    .side-panel .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-note {
+      color: #a1a1aa;
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #preview {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      width: 280px;
+      height: 160px;
+      z-index: 30;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid rgba(0, 0, 0, 0.35);
+      background: #111;
+    }
+    #preview.cam-hidden {
+      display: none;
+    }
+    #cam, #overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1);
+    }
+    #cam { object-fit: cover; }
+    #overlay { pointer-events: none; }
+    #mc { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <button id="toggle-hud-btn" type="button">إخفاء الأزرار</button>
+    <div id="hud-controls">
+      <button id="settings-btn" type="button">الإعدادات</button>
+      <button id="bg-btn" type="button">الخلفية</button>
+      <div id="status">جاري التهيئة...</div>
+      <button id="calib-btn" type="button">معايرة</button>
+      <button id="cam-btn" type="button">الكاميرا: ظاهرة</button>
+      <button id="mirror-btn" type="button">عكس: مفعّل</button>
+      <button id="legs-btn" type="button">أرجل: خفيف</button>
+      <button id="slim-btn" type="button">عرض: 4px</button>
+      <button id="wire-btn" type="button">إطار: مطفأ</button>
+      <button id="reset-btn" type="button">تصفير</button>
+      <label>حساسية <input id="sens" type="range" min="0.6" max="2.5" step="0.05" value="1.0"></label>
+      <label>X <input id="sx" type="range" min="-4" max="4" step="0.1" value="0.0"></label>
+      <label>Y <input id="sy" type="range" min="-6" max="6" step="0.1" value="0.0"></label>
+    </div>
+  </div>
+
+  <div id="settings-panel" class="side-panel" aria-label="إعدادات السكن">
+    <div class="row">
+      <strong>تغيير السكن</strong>
+      <button id="close-settings-btn" type="button">إغلاق</button>
+    </div>
+    <input id="skin-file" type="file" accept="image/png" />
+    <div id="skin-name" class="panel-note">السكن الحالي: ./skin.png</div>
+    <div class="row">
+      <button id="default-skin-btn" type="button">استعادة ./skin.png</button>
+    </div>
+  </div>
+
+  <div id="bg-panel" class="side-panel" aria-label="إعدادات الخلفية">
+    <div class="row">
+      <strong>إعدادات الخلفية</strong>
+      <button id="close-bg-btn" type="button">إغلاق</button>
+    </div>
+    <label>لون الخلفية <input id="bg-color" type="color" value="#ffffff"></label>
+    <input id="bg-file" type="file" accept="image/*" />
+    <div id="bg-name" class="panel-note">الخلفية الحالية: أبيض</div>
+    <div class="row">
+      <button id="clear-bg-btn" type="button">إزالة الصورة / أبيض</button>
+    </div>
+  </div>
+
+  <div id="preview">
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="overlay" width="280" height="160"></canvas>
+  </div>
+  <canvas id="mc"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/skinview3d@3.4.1/bundles/skinview3d.bundle.js"></script>
+  <script type="module">
+    import * as THREE from "https://esm.sh/three@0.160.0";
+
+    /* ───────────── عناصر الواجهة ───────────── */
+    const $ = (id) => document.getElementById(id);
+    const toggleHudBtn = $("toggle-hud-btn");
+    const settingsBtn = $("settings-btn");
+    const settingsPanel = $("settings-panel");
+    const closeSettingsBtn = $("close-settings-btn");
+    const skinFileInput = $("skin-file");
+    const skinNameEl = $("skin-name");
+    const defaultSkinBtn = $("default-skin-btn");
+    const bgBtn = $("bg-btn");
+    const bgPanel = $("bg-panel");
+    const closeBgBtn = $("close-bg-btn");
+    const bgColorInput = $("bg-color");
+    const bgFileInput = $("bg-file");
+    const bgNameEl = $("bg-name");
+    const clearBgBtn = $("clear-bg-btn");
+    const statusEl = $("status");
+    const calibBtn = $("calib-btn");
+    const camBtn = $("cam-btn");
+    const mirrorBtn = $("mirror-btn");
+    const legsBtn = $("legs-btn");
+    const slimBtn = $("slim-btn");
+    const wireBtn = $("wire-btn");
+    const resetBtn = $("reset-btn");
+    const sensInput = $("sens");
+    const sxInput = $("sx");
+    const syInput = $("sy");
+    const previewEl = $("preview");
+    const cam = $("cam");
+    const overlay = $("overlay");
+    const octx = overlay.getContext("2d");
+    const mcCanvas = $("mc");
+
+    const SKIN_URL = "./skin.png";
+    let activeSkinBlobUrl = null;
+    let activeBgBlobUrl = null;
+    const setStatus = (msg) => { statusEl.textContent = msg; };
+    window.addEventListener("error", (e) => setStatus("خطأ: " + (e.message || "Console")));
+    window.addEventListener("unhandledrejection", (e) => setStatus("خطأ: " + (e.reason?.message || e.reason || "Promise")));
+
+    /* ───────────── أدوات رياضية ───────────── */
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const DOWN = new THREE.Vector3(0, -1, 0);
+    const DEPTH = 0.75;
+
+    function scaleRot(q, k) {
+      const r = q.clone();
+      if (r.w < 0) { r.x = -r.x; r.y = -r.y; r.z = -r.z; r.w = -r.w; }
+      const s = Math.sqrt(Math.max(0, 1 - r.w * r.w));
+      if (s < 1e-5) return new THREE.Quaternion();
+      const ang = Math.min(2 * Math.acos(Math.min(1, r.w)) * k, Math.PI * 0.97);
+      return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(r.x / s, r.y / s, r.z / s), ang);
+    }
+
+    class OneEuro {
+      constructor(minCut = 1.2, beta = 5, dCut = 1) {
+        this.minCut = minCut; this.beta = beta; this.dCut = dCut;
+        this.x = null; this.dx = 0; this.t = null;
+      }
+      alpha(cut, dt) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+      f(x, t) {
+        if (this.x === null) { this.x = x; this.t = t; return x; }
+        const dt = Math.max(t - this.t, 1e-3);
+        this.t = t;
+        const d = (x - this.x) / dt;
+        this.dx += this.alpha(this.dCut, dt) * (d - this.dx);
+        const cut = this.minCut + this.beta * Math.abs(this.dx);
+        this.x += this.alpha(cut, dt) * (x - this.x);
+        return this.x;
+      }
+    }
+    let filters = {};
+    const filt = (key, v, t) => (filters[key] ||= new OneEuro()).f(v, t);
+
+    /* ───────────── المشهد ───────────── */
+    const viewer = new skinview3d.SkinViewer({
+      canvas: mcCanvas,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      alpha: true
+    });
+    viewer.camera.position.set(0, 12, 48);
+    viewer.controls.enableRotate = false;
+    viewer.controls.enableZoom = false;
+    viewer.controls.enablePan = false;
+
+    const skin = viewer.playerObject.skin;
+
+    const hideNativeArms = () => {
+      skin.leftArm.visible = false;
+      skin.rightArm.visible = false;
+      if (skin.leftSleeve) skin.leftSleeve.visible = false;
+      if (skin.rightSleeve) skin.rightSleeve.visible = false;
+    };
+    hideNativeArms();
+
+    /* ───────────── الذراعين المخصصة ───────────── */
+    function cropTex(img, x, y, w, h) {
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, w);
+      c.height = Math.max(1, h);
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    }
+
+    function avgJointColor(img, bx, by, w) {
+      const c = document.createElement("canvas");
+      c.width = w; c.height = 2;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, bx + w, by + w + 5, w, 2, 0, 0, w, 2);
+      const d = ctx.getImageData(0, 0, w, 2).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue;
+        r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+      }
+      if (!n) return 0x3f3f46;
+      return (Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n);
+    }
+
+    let armWidthPx = 4;
+    let wireframeMode = false;
+
+    function buildLayer(img, bx, by, w, isSleeve = false) {
+      const topTex = cropTex(img, bx + w, by, w, w);
+      const botTex = cropTex(img, bx + w * 2, by, w, w);
+
+      const fUp = cropTex(img, bx + w, by + w, w, 6);
+      const bUp = cropTex(img, bx + w * 3, by + w, w, 6);
+      const lUp = cropTex(img, bx, by + w, w, 6);
+      const rUp = cropTex(img, bx + w * 2, by + w, w, 6);
+
+      const fLo = cropTex(img, bx + w, by + w + 6, w, 6);
+      const bLo = cropTex(img, bx + w * 3, by + w + 6, w, 6);
+      const lLo = cropTex(img, bx, by + w + 6, w, 6);
+      const rLo = cropTex(img, bx + w * 2, by + w + 6, w, 6);
+
+      const m = (map) => new THREE.MeshBasicMaterial({
+        map,
+        transparent: true,
+        alphaTest: 0.1,
+        depthWrite: !isSleeve,
+        polygonOffset: isSleeve,
+        polygonOffsetFactor: isSleeve ? -1 : 0,
+        polygonOffsetUnits: isSleeve ? -1 : 0,
+        wireframe: wireframeMode
+      });
+
+      return {
+        upper: [m(rUp), m(lUp), m(topTex), m(botTex), m(fUp), m(bUp)],
+        lower: [m(rLo), m(lLo), m(topTex), m(botTex), m(fLo), m(bLo)]
+      };
+    }
+
+    function makeArmMaterials(img, isLeft) {
+      const w = armWidthPx;
+      const base = buildLayer(img, isLeft ? 32 : 40, isLeft ? 48 : 16, w, false);
+      const sleeve = buildLayer(img, isLeft ? 48 : 40, isLeft ? 48 : 32, w, true);
+      return {
+        upper: base.upper, lower: base.lower,
+        sleeveUpper: sleeve.upper, sleeveLower: sleeve.lower,
+        jointColor: avgJointColor(img, isLeft ? 32 : 40, isLeft ? 48 : 16, w)
+      };
+    }
+
+    function createArmRig(mats) {
+      const upperLen = 6, lowerLen = 6;
+      const depth = 4;
+      const shoulder = new THREE.Group();
+
+      const upperMesh = new THREE.Mesh(new THREE.BoxGeometry(armWidthPx, upperLen, depth), mats.upper);
+      upperMesh.position.y = -upperLen / 2;
+
+      const upperSleeve = new THREE.Mesh(
+        new THREE.BoxGeometry(armWidthPx + 0.04, upperLen + 0.02, depth + 0.04),
+        mats.sleeveUpper
+      );
+      upperSleeve.position.y = -upperLen / 2;
+
+      const elbowPivot = new THREE.Group();
+      elbowPivot.position.y = -upperLen;
+
+      const jointBox = new THREE.Mesh(
+        new THREE.BoxGeometry(armWidthPx * 0.94, 1.0, depth * 0.94),
+        new THREE.MeshBasicMaterial({
+          color: mats.jointColor,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+          wireframe: wireframeMode
+        })
+      );
+      jointBox.position.y = 0;
+
+      const lowerMesh = new THREE.Mesh(new THREE.BoxGeometry(armWidthPx, lowerLen, depth), mats.lower);
+      lowerMesh.position.y = -lowerLen / 2;
+
+      const lowerSleeve = new THREE.Mesh(
+        new THREE.BoxGeometry(armWidthPx + 0.04, lowerLen + 0.02, depth + 0.04),
+        mats.sleeveLower
+      );
+      lowerSleeve.position.y = -lowerLen / 2;
+
+      shoulder.add(upperMesh, upperSleeve, elbowPivot);
+      elbowPivot.add(jointBox, lowerMesh, lowerSleeve);
+      return { shoulder, elbowPivot };
+    }
+
+    const armRoot = new THREE.Group();
+    viewer.scene.add(armRoot);
+
+    let leftRig = null, rightRig = null, loadedSkin = null;
+
+    function rebuildArms() {
+      if (!loadedSkin) return;
+      armRoot.clear();
+      leftRig = createArmRig(makeArmMaterials(loadedSkin, true));
+      rightRig = createArmRig(makeArmMaterials(loadedSkin, false));
+      armRoot.add(leftRig.shoulder, rightRig.shoulder);
+    }
+
+    /* ───────────── الوضع الابتدائي (للجذع والراس) ───────────── */
+    const v3 = (o) => new THREE.Vector3(o.x, o.y, o.z);
+    const q4 = (o) => new THREE.Quaternion(o.x, o.y, o.z, o.w);
+    let rest = null;
+
+    function captureRest() {
+      viewer.playerObject.updateMatrixWorld(true);
+      const wl = new THREE.Vector3(), wr = new THREE.Vector3(), wll = new THREE.Vector3(), wrl = new THREE.Vector3();
+      skin.leftArm.getWorldPosition(wl);
+      skin.rightArm.getWorldPosition(wr);
+      skin.leftLeg.getWorldPosition(wll);
+      skin.rightLeg.getWorldPosition(wrl);
+      rest = {
+        hipLocal: v3(skin.leftLeg.position).add(v3(skin.rightLeg.position)).multiplyScalar(0.5),
+        hipWorld: wll.clone().add(wrl).multiplyScalar(0.5),
+        bodyPos: v3(skin.body.position), bodyQuat: q4(skin.body.quaternion),
+        headPos: v3(skin.head.position), headQuat: q4(skin.head.quaternion),
+        anchorL: wl, anchorR: wr
+      };
+    }
+
+    async function applySkinSource(src, label) {
+      await viewer.loadSkin(src);
+      hideNativeArms();
+      captureRest();
+
+      const img = new Image();
+      img.onload = () => {
+        loadedSkin = img;
+        rebuildArms();
+      };
+      img.src = src;
+
+      skinNameEl.textContent = "السكن الحالي: " + label;
+      maybeReady();
+    }
+
+    (async () => {
+      try {
+        await applySkinSource(SKIN_URL, "./skin.png");
+      } catch (e) {
+        console.error(e);
+        setStatus("تعذر تحميل skin.png");
+      }
+    })();
+
+    /* ───────────── الحالة والأزرار ───────────── */
+    let isMirrored = true;
+    let legsOn = true;
+    let neutralPitch = 0.25;
+    let lastPitchRel = 0.25;
+    let landmarker = null;
+    let camReady = false;
+    let lastT = -1, lastD = 0, lastPoseTime = 0;
+
+    function maybeReady() {
+      if (landmarker && camReady && rest) setStatus("جاهز ✓ — اضغط معايرة وانت تطالع للأمام");
+    }
+
+    const newQ = () => new THREE.Quaternion();
+    const makeState = () => ({
+      armL: { up: newQ(), fo: newQ() }, armR: { up: newQ(), fo: newQ() },
+      ty: 0, tr: 0, hy: 0, hp: 0, hr: 0,
+      lLx: 0, lLz: 0, lRx: 0, lRz: 0
+    });
+    const tgt = makeState();
+    const cur = makeState();
+
+    function resetTargets() {
+      tgt.armL.up.identity(); tgt.armL.fo.identity();
+      tgt.armR.up.identity(); tgt.armR.fo.identity();
+      tgt.ty = tgt.tr = tgt.hy = tgt.hp = tgt.hr = 0;
+      tgt.lLx = tgt.lLz = tgt.lRx = tgt.lRz = 0;
+    }
+
+    toggleHudBtn.addEventListener("click", () => {
+      const hidden = document.body.classList.toggle("hud-hidden");
+      toggleHudBtn.textContent = hidden ? "إظهار الأزرار" : "إخفاء الأزرار";
+      if (hidden) {
+        settingsPanel.classList.remove("open");
+        bgPanel.classList.remove("open");
+      }
+    });
+
+    settingsBtn.addEventListener("click", () => {
+      bgPanel.classList.remove("open");
+      settingsPanel.classList.toggle("open");
+    });
+
+    closeSettingsBtn.addEventListener("click", () => {
+      settingsPanel.classList.remove("open");
+    });
+
+    bgBtn.addEventListener("click", () => {
+      settingsPanel.classList.remove("open");
+      bgPanel.classList.toggle("open");
+    });
+
+    closeBgBtn.addEventListener("click", () => {
+      bgPanel.classList.remove("open");
+    });
+
+    bgColorInput.addEventListener("input", () => {
+      if (activeBgBlobUrl) {
+        URL.revokeObjectURL(activeBgBlobUrl);
+        activeBgBlobUrl = null;
+      }
+      bgFileInput.value = "";
+      document.body.style.backgroundImage = "none";
+      document.body.style.backgroundColor = bgColorInput.value;
+      bgNameEl.textContent = "الخلفية الحالية: " + bgColorInput.value;
+    });
+
+    bgFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (activeBgBlobUrl) URL.revokeObjectURL(activeBgBlobUrl);
+      activeBgBlobUrl = URL.createObjectURL(file);
+      document.body.style.backgroundImage = `url("${activeBgBlobUrl}")`;
+      bgNameEl.textContent = "الخلفية الحالية: " + file.name;
+    });
+
+    clearBgBtn.addEventListener("click", () => {
+      if (activeBgBlobUrl) {
+        URL.revokeObjectURL(activeBgBlobUrl);
+        activeBgBlobUrl = null;
+      }
+      bgFileInput.value = "";
+      bgColorInput.value = "#ffffff";
+      document.body.style.backgroundImage = "none";
+      document.body.style.backgroundColor = "#ffffff";
+      bgNameEl.textContent = "الخلفية الحالية: أبيض";
+    });
+
+    skinFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (activeSkinBlobUrl) URL.revokeObjectURL(activeSkinBlobUrl);
+      activeSkinBlobUrl = URL.createObjectURL(file);
+      try {
+        await applySkinSource(activeSkinBlobUrl, file.name);
+        setStatus("تم تحديث السكن ✓");
+      } catch (err) {
+        console.error(err);
+        setStatus("تعذر قراءة السكن المختار");
+      }
+    });
+
+    defaultSkinBtn.addEventListener("click", async () => {
+      skinFileInput.value = "";
+      if (activeSkinBlobUrl) {
+        URL.revokeObjectURL(activeSkinBlobUrl);
+        activeSkinBlobUrl = null;
+      }
+      try {
+        await applySkinSource(SKIN_URL, "./skin.png");
+        setStatus("تمت استعادة ./skin.png ✓");
+      } catch (err) {
+        console.error(err);
+        setStatus("تعذر استعادة ./skin.png");
+      }
+    });
+
+    calibBtn.addEventListener("click", () => {
+      neutralPitch = lastPitchRel;
+      setStatus("تمت المعايرة ✓");
+    });
+
+    camBtn.addEventListener("click", () => {
+      const hidden = previewEl.classList.toggle("cam-hidden");
+      camBtn.textContent = hidden ? "الكاميرا: مخفية" : "الكاميرا: ظاهرة";
+    });
+
+    mirrorBtn.addEventListener("click", () => {
+      isMirrored = !isMirrored;
+      mirrorBtn.textContent = isMirrored ? "عكس: مفعّل" : "عكس: معطّل";
+    });
+
+    legsBtn.addEventListener("click", () => {
+      legsOn = !legsOn;
+      legsBtn.textContent = legsOn ? "أرجل: خفيف" : "أرجل: ثابت";
+    });
+
+    slimBtn.addEventListener("click", () => {
+      armWidthPx = armWidthPx === 4 ? 3 : 4;
+      slimBtn.textContent = `عرض: ${armWidthPx}px`;
+      rebuildArms();
+    });
+
+    wireBtn.addEventListener("click", () => {
+      wireframeMode = !wireframeMode;
+      wireBtn.textContent = wireframeMode ? "إطار: مفعّل" : "إطار: مطفأ";
+      rebuildArms();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      filters = {};
+      neutralPitch = 0.25;
+      sensInput.value = "1.0";
+      sxInput.value = "0.0";
+      syInput.value = "0.0";
+      resetTargets();
+    });
+
+    /* ───────────── الكاميرا و MediaPipe ───────────── */
+    navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false })
+      .then(async (s) => {
+        cam.srcObject = s;
+        await cam.play();
+        camReady = true;
+        setStatus("الكاميرا شغالة...");
+        maybeReady();
+      })
+      .catch(() => setStatus("تعذر فتح الكاميرا"));
+
+    (async () => {
+      try {
+        const { PoseLandmarker, FilesetResolver } = await import("https://esm.sh/@mediapipe/tasks-vision@0.10.14");
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        const modelAssetPath =
+          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+        const make = (delegate) => PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath, delegate },
+          runningMode: "VIDEO",
+          numPoses: 1
+        });
+        try { landmarker = await make("GPU"); }
+        catch { landmarker = await make("CPU"); }
+        maybeReady();
+      } catch (e) {
+        console.error(e);
+        setStatus("فشل تحميل MediaPipe");
+      }
+    })();
+
+    /* ───────────── رسم الهيكل على الكاميرا ───────────── */
+    function drawOverlay(N) {
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+      if (!N) return;
+      const pairs = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[24,26],[0,11],[0,12]];
+      octx.strokeStyle = "#00e5ff";
+      octx.lineWidth = 3;
+      for (const [i, j] of pairs) {
+        if (!N[i] || !N[j] || N[i].v < 0.4 || N[j].v < 0.4) continue;
+        octx.beginPath();
+        octx.moveTo(N[i].x * overlay.width, N[i].y * overlay.height);
+        octx.lineTo(N[j].x * overlay.width, N[j].y * overlay.height);
+        octx.stroke();
+      }
+    }
+
+    /* ───────────── حساب الأهداف من الـ landmarks ───────────── */
+    const IDX = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26];
+    const toModel = (p, zk) => new THREE.Vector3(isMirrored ? -p.x : p.x, -p.y, -p.z * zk);
+
+    function setArm(t, id, W, sens) {
+      if (W[id.sh].v < 0.5 || W[id.el].v < 0.5) {
+        t.up.identity(); t.fo.identity();
+        return;
+      }
+      const s = toModel(W[id.sh], DEPTH);
+      const e = toModel(W[id.el], DEPTH);
+      const up = e.clone().sub(s).normalize();
+
+      const qUp = scaleRot(new THREE.Quaternion().setFromUnitVectors(DOWN, up), sens);
+      t.up.copy(qUp);
+
+      if (W[id.wr].v >= 0.4) {
+        const w = toModel(W[id.wr], DEPTH);
+        const fo = w.clone().sub(e).normalize();
+        const local = fo.applyQuaternion(qUp.clone().invert());
+        t.fo.setFromUnitVectors(DOWN, local);
+      } else {
+        t.fo.identity();
+      }
+    }
+
+    function computeTargets(N, W) {
+      const sens = parseFloat(sensInput.value) || 1;
+      const ids = isMirrored
+        ? { L: { sh: 12, el: 14, wr: 16, hp: 24, kn: 26 }, R: { sh: 11, el: 13, wr: 15, hp: 23, kn: 25 } }
+        : { L: { sh: 11, el: 13, wr: 15, hp: 23, kn: 25 }, R: { sh: 12, el: 14, wr: 16, hp: 24, kn: 26 } };
+
+      setArm(tgt.armL, ids.L, W, sens);
+      setArm(tgt.armR, ids.R, W, sens);
+
+      let torsoYaw = 0, torsoRoll = 0;
+      if (W[11].v > 0.5 && W[12].v > 0.5) {
+        const m = toModel(W[ids.L.sh], 1).sub(toModel(W[ids.R.sh], 1));
+        torsoYaw = clamp(Math.atan2(-m.z, m.x) * 0.7, -0.6, 0.6);
+        torsoRoll = clamp(Math.atan2(m.y, m.x) * 0.6, -0.35, 0.35);
+        tgt.ty = torsoYaw;
+        tgt.tr = torsoRoll;
+      }
+
+      if (N[0].v > 0.5 && N[7].v > 0.3 && N[8].v > 0.3) {
+        const aspect = (cam.videoWidth / cam.videoHeight) || 1.333;
+        const nose = N[0], eL = N[7], eR = N[8];
+        const mx = (eL.x + eR.x) / 2, my = (eL.y + eR.y) / 2;
+        const earDist = Math.max(Math.abs(eL.x - eR.x), 0.02);
+
+        const v = (nose.x - mx) / earDist;
+        const yawW = clamp(v * 1.8 * (isMirrored ? -1 : 1), -1.2, 1.2);
+
+        const rel = ((nose.y - my) / aspect) / earDist;
+        lastPitchRel = rel;
+        const pitch = clamp((rel - neutralPitch) * 2.2, -0.7, 0.7);
+
+        const ang = Math.atan2((eL.y - eR.y) / aspect, eL.x - eR.x);
+        const rollW = clamp(ang * (isMirrored ? 1 : -1), -0.6, 0.6);
+
+        tgt.hy = clamp(yawW - tgt.ty, -1.2, 1.2);
+        tgt.hp = pitch;
+        tgt.hr = clamp(rollW - tgt.tr, -0.6, 0.6);
+      }
+
+      const leg = (id) => {
+        if (!legsOn || W[id.hp].v < 0.7 || W[id.kn].v < 0.7) return [0, 0];
+        const d = toModel(W[id.kn], 1).sub(toModel(W[id.hp], 1)).normalize();
+        return [
+          clamp(Math.atan2(-d.z, -d.y) * 0.5, -0.5, 0.5),
+          clamp(Math.atan2(d.x, -d.y) * 0.4, -0.3, 0.3)
+        ];
+      };
+      [tgt.lLx, tgt.lLz] = leg(ids.L);
+      [tgt.lRx, tgt.lRz] = leg(ids.R);
+    }
+
+    function processResult(res, tSec, now) {
+      const nl = res.landmarks?.[0];
+      const wl = res.worldLandmarks?.[0];
+      if (!nl || !wl) { drawOverlay(null); return; }
+      lastPoseTime = now;
+
+      const N = {}, W = {};
+      for (const i of IDX) {
+        N[i] = {
+          x: filt("n" + i + "x", nl[i].x, tSec),
+          y: filt("n" + i + "y", nl[i].y, tSec),
+          v: nl[i].visibility ?? 1
+        };
+        const w = wl[i];
+        W[i] = {
+          x: filt("w" + i + "x", w.x, tSec),
+          y: filt("w" + i + "y", w.y, tSec),
+          z: filt("w" + i + "z", w.z, tSec),
+          v: w.visibility ?? nl[i].visibility ?? 1
+        };
+      }
+      drawOverlay(N);
+      computeTargets(N, W);
+    }
+
+    /* ───────────── تطبيق الحركة على الشخصية ───────────── */
+    const _eul = new THREE.Euler();
+    const _qT = new THREE.Quaternion();
+    const _qH = new THREE.Quaternion();
+    const _qF = new THREE.Quaternion();
+    const _p = new THREE.Vector3();
+
+    function placeAbout(obj, restPos, restQuat, localQ) {
+      _p.copy(restPos).sub(rest.hipLocal).applyQuaternion(_qT).add(rest.hipLocal);
+      obj.position.set(_p.x, _p.y, _p.z);
+      _qF.copy(_qT);
+      if (localQ) _qF.multiply(localQ);
+      _qF.multiply(restQuat);
+      obj.quaternion.set(_qF.x, _qF.y, _qF.z, _qF.w);
+    }
+
+    const anchorTmp = new THREE.Vector3();
+    function shoulderAnchor(restAnchor, liveObj, sideSign) {
+      if (rest) {
+        anchorTmp.copy(restAnchor).sub(rest.hipWorld).applyQuaternion(_qT).add(rest.hipWorld);
+      } else {
+        liveObj.getWorldPosition(anchorTmp);
+      }
+      const ox = parseFloat(sxInput.value) || 0;
+      const oy = parseFloat(syInput.value) || 0;
+      return { x: anchorTmp.x - sideSign * ox, y: anchorTmp.y + 6 + oy, z: anchorTmp.z };
+    }
+
+    let prevNow = performance.now();
+
+    function loop(now) {
+      const dt = Math.min((now - prevNow) / 1000, 0.1);
+      prevNow = now;
+      hideNativeArms();
+
+      if (landmarker && cam.readyState >= 2 && cam.currentTime !== lastT && now - lastD >= 22) {
+        lastT = cam.currentTime;
+        lastD = now;
+        try {
+          const res = landmarker.detectForVideo(cam, now);
+          processResult(res, now / 1000, now);
+        } catch (e) { console.error(e); }
+      }
+
+      if (now - lastPoseTime > 1200) { resetTargets(); drawOverlay(null); }
+
+      const k = 1 - Math.exp(-dt * 16);
+      const kArm = 1 - Math.exp(-dt * 22);
+
+      cur.ty = lerp(cur.ty, tgt.ty, k);
+      cur.tr = lerp(cur.tr, tgt.tr, k);
+      cur.hy = lerp(cur.hy, tgt.hy, k);
+      cur.hp = lerp(cur.hp, tgt.hp, k);
+      cur.hr = lerp(cur.hr, tgt.hr, k);
+      cur.lLx = lerp(cur.lLx, tgt.lLx, k * 0.6);
+      cur.lLz = lerp(cur.lLz, tgt.lLz, k * 0.6);
+      cur.lRx = lerp(cur.lRx, tgt.lRx, k * 0.6);
+      cur.lRz = lerp(cur.lRz, tgt.lRz, k * 0.6);
+
+      _eul.set(0, cur.ty, cur.tr, "YXZ");
+      _qT.setFromEuler(_eul);
+
+      if (rest) {
+        _eul.set(cur.hp, cur.hy, cur.hr, "YXZ");
+        _qH.setFromEuler(_eul);
+        placeAbout(skin.body, rest.bodyPos, rest.bodyQuat, null);
+        placeAbout(skin.head, rest.headPos, rest.headQuat, _qH.clone());
+      }
+
+      skin.leftLeg.rotation.set(cur.lLx, cur.ty * 0.3, cur.lLz);
+      skin.rightLeg.rotation.set(cur.lRx, cur.ty * 0.3, cur.lRz);
+
+      if (leftRig && rightRig) {
+        const aL = shoulderAnchor(rest?.anchorL, skin.leftArm, 1);
+        const aR = shoulderAnchor(rest?.anchorR, skin.rightArm, -1);
+        leftRig.shoulder.position.set(aL.x, aL.y, aL.z);
+        rightRig.shoulder.position.set(aR.x, aR.y, aR.z);
+
+        leftRig.shoulder.quaternion.slerp(tgt.armL.up, kArm);
+        leftRig.elbowPivot.quaternion.slerp(tgt.armL.fo, kArm);
+        rightRig.shoulder.quaternion.slerp(tgt.armR.up, kArm);
+        rightRig.elbowPivot.quaternion.slerp(tgt.armR.fo, kArm);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+    window.addEventListener("resize", () => {
+      viewer.width = window.innerWidth;
+      viewer.height = window.innerHeight;
+    });
+  </script>
+</body>
+</html>
