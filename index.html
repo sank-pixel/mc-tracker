@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MC VTuber — OBS Dock</title>
+  <title>MC VTuber Studio</title>
   <style>
     :root {
       --obs-bg: #181a1f;
@@ -16,6 +16,8 @@
       --obs-accent: #2d7ff9;
       --obs-accent-soft: rgba(45, 127, 249, 0.18);
       --obs-ok: #2ecc71;
+      --obs-warn: #f39c12;
+      --obs-danger: #ef4444;
     }
 
     * { box-sizing: border-box; }
@@ -33,13 +35,13 @@
       color: var(--obs-text);
     }
 
-    /* OBS Dock (Right) */
+    /* OBS Main Dock (Right) */
     #hud {
       position: fixed;
       top: 12px;
       right: 12px;
       z-index: 30;
-      width: 228px;
+      width: 230px;
       max-height: calc(100vh - 24px);
       overflow-y: auto;
       display: flex;
@@ -53,11 +55,13 @@
     }
 
     #hud::-webkit-scrollbar,
-    .side-panel::-webkit-scrollbar {
+    .side-panel::-webkit-scrollbar,
+    .studio-modal-body::-webkit-scrollbar {
       width: 6px;
     }
     #hud::-webkit-scrollbar-thumb,
-    .side-panel::-webkit-scrollbar-thumb {
+    .side-panel::-webkit-scrollbar-thumb,
+    .studio-modal-body::-webkit-scrollbar-thumb {
       background: #3d4352;
       border-radius: 999px;
     }
@@ -68,11 +72,9 @@
       justify-content: space-between;
       padding: 2px 4px 6px;
       border-bottom: 1px solid var(--obs-border);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
-      letter-spacing: 0.4px;
-      color: var(--obs-muted);
-      text-transform: uppercase;
+      color: var(--obs-text);
     }
     .dock-header .dot {
       width: 7px;
@@ -89,8 +91,8 @@
     }
 
     body.hud-hidden #hud-controls,
-    body.hud-hidden #settings-panel,
-    body.hud-hidden #bg-panel {
+    body.hud-hidden #bg-panel,
+    body.hud-hidden #skin-studio-modal {
       display: none !important;
     }
     body.hud-hidden #hud {
@@ -114,7 +116,7 @@
       gap: 5px;
     }
 
-    #status, button, label.slider-row {
+    #status, button, label.slider-row, select.obs-select {
       background: var(--obs-panel-2);
       color: var(--obs-text);
       border: 1px solid var(--obs-border);
@@ -122,6 +124,7 @@
       padding: 6px 9px;
       font-size: 11.5px;
       text-align: right;
+      font-family: inherit;
     }
 
     #status {
@@ -149,6 +152,16 @@
       border-color: #3a4963;
       font-weight: 600;
     }
+    #skin-studio-btn {
+      background: linear-gradient(180deg, #2a6fd6, #225bb3);
+      border-color: #428bf5;
+      color: #fff;
+      font-weight: 700;
+      text-align: center;
+    }
+    #skin-studio-btn:hover {
+      background: linear-gradient(180deg, #347be3, #2866c7);
+    }
     #calib-btn {
       border-color: rgba(45, 127, 249, 0.65);
     }
@@ -171,11 +184,11 @@
       cursor: pointer;
     }
 
-    /* OBS Floating Dock Panels */
+    /* Background Side Panel */
     .side-panel {
       position: fixed;
       top: 12px;
-      right: 248px;
+      right: 250px;
       z-index: 35;
       display: none;
       flex-direction: column;
@@ -215,6 +228,177 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    /* Skin Studio Modal (تزبيط السكن) */
+    #skin-studio-modal {
+      position: fixed;
+      top: 12px;
+      right: 250px;
+      z-index: 40;
+      width: 330px;
+      max-height: calc(100vh - 24px);
+      display: none;
+      flex-direction: column;
+      background: var(--obs-panel);
+      border: 1px solid var(--obs-border);
+      border-radius: 6px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+    #skin-studio-modal.open { display: flex; }
+
+    .studio-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      background: var(--obs-panel-2);
+      border-bottom: 1px solid var(--obs-border);
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .studio-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--obs-bg);
+      border-bottom: 1px solid var(--obs-border);
+    }
+    .studio-tab {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--obs-muted);
+      padding: 8px 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 2px solid transparent;
+    }
+    .studio-tab:hover {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--obs-text);
+    }
+    .studio-tab.active {
+      color: #fff;
+      background: var(--obs-panel);
+      border-bottom-color: var(--obs-accent);
+    }
+
+    .studio-modal-body {
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tab-pane.active { display: flex; }
+
+    .card-box {
+      background: var(--obs-bg);
+      border: 1px solid var(--obs-border);
+      border-radius: 5px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--obs-muted);
+      text-align: right;
+    }
+
+    /* 8x8 Pixel Mouth Editor */
+    .pixel-editor-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    #face-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 24px);
+      grid-template-rows: repeat(8, 24px);
+      gap: 1px;
+      background: #111317;
+      padding: 3px;
+      border-radius: 4px;
+      border: 1px solid var(--obs-border);
+      user-select: none;
+    }
+    .px-cell {
+      width: 24px;
+      height: 24px;
+      position: relative;
+      cursor: pointer;
+      border-radius: 1px;
+    }
+    .px-cell:hover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1.5px solid #fff;
+    }
+    .px-cell.mouth-selected {
+      box-shadow: inset 0 0 0 2px #2d7ff9;
+    }
+    .px-cell.mouth-selected::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      background: var(--mouth-preview-color, #2a0d0d);
+      border-radius: 1px;
+    }
+
+    /* Mic Level Meter */
+    .meter-track {
+      width: 100%;
+      height: 10px;
+      background: #111317;
+      border: 1px solid var(--obs-border);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2ecc71, #2d7ff9);
+      transition: width 0.04s linear;
+    }
+    .meter-thresh {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--obs-warn);
+      left: 20%;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--obs-panel-2);
+      border: 1px solid var(--obs-border);
+      color: var(--obs-muted);
+    }
+    .badge-pill.live {
+      color: #b8f7d0;
+      border-color: rgba(46, 204, 113, 0.5);
+      background: rgba(46, 204, 113, 0.12);
     }
 
     /* OBS Camera Dock (Bottom-Left) */
@@ -267,17 +451,17 @@
 <body>
   <div id="hud">
     <div class="dock-header">
-      <span>MC VTuber Studio by sank</span>
+      <span>MC VTuber Studio</span>
       <span class="dot" title="Active"></span>
     </div>
     <button id="toggle-hud-btn" type="button">إخفاء الأزرار</button>
     <div id="hud-controls">
+      <button id="skin-studio-btn" type="button">تزبيط السكن</button>
       <div class="btn-row">
-        <button id="settings-btn" type="button">السكن</button>
         <button id="bg-btn" type="button">الخلفية</button>
+        <button id="calib-btn" type="button">معايرة</button>
       </div>
       <div id="status">جاري التهيئة...</div>
-      <button id="calib-btn" type="button">معايرة</button>
 
       <div class="dock-section">المصدر والتتبع</div>
       <button id="cam-btn" type="button">الكاميرا: ظاهرة</button>
@@ -286,15 +470,7 @@
         <button id="legs-btn" type="button">أرجل: خفيف</button>
       </div>
 
-      <div class="dock-section">المجسم والطبقات</div>
-      <div class="btn-row">
-        <button id="slim-btn" type="button">عرض: 4px</button>
-        <button id="wire-btn" type="button">إطار: مطفأ</button>
-      </div>
-      <button id="layers3d-btn" type="button">3D Layers: مفعّل</button>
-
-      <div class="dock-section">الضبط الدقيق</div>
-      <label class="slider-row">بروز 3D <input id="extrude" type="range" min="0.2" max="1.2" step="0.1" value="0.2"></label>
+      <div class="dock-section">الموضع والحساسية</div>
       <label class="slider-row">حساسية <input id="sens" type="range" min="0.6" max="2.5" step="0.05" value="1.0"></label>
       <label class="slider-row">X <input id="sx" type="range" min="-4" max="4" step="0.1" value="0.0"></label>
       <label class="slider-row">Y <input id="sy" type="range" min="-6" max="6" step="0.1" value="1.1"></label>
@@ -302,18 +478,93 @@
     </div>
   </div>
 
-  <div id="settings-panel" class="side-panel" aria-label="إعدادات السكن">
-    <div class="row">
-      <strong>تغيير السكن</strong>
-      <button id="close-settings-btn" type="button">إغلاق</button>
+  <!-- قائمة تزبيط السكن الموحدة -->
+  <div id="skin-studio-modal" aria-label="تزبيط السكن">
+    <div class="studio-header">
+      <span>تزبيط السكن والصوت</span>
+      <button id="close-studio-btn" type="button" style="padding:3px 8px;">إغلاق</button>
     </div>
-    <input id="skin-file" type="file" accept="image/png" />
-    <div id="skin-name" class="panel-note">السكن الحالي: ./skin.png</div>
-    <div class="row" style="border:none;padding:0;">
-      <button id="default-skin-btn" type="button" style="width:100%;">استعادة ./skin.png</button>
+    <div class="studio-tabs">
+      <button class="studio-tab active" data-tab="tab-skin" type="button">السكن و 3D</button>
+      <button class="studio-tab" data-tab="tab-mouth" type="button">الفم بكسل</button>
+      <button class="studio-tab" data-tab="tab-mic" type="button">المايك</button>
+    </div>
+
+    <div class="studio-modal-body">
+      <!-- تبويب 1: السكن و 3D وعرض اليدين -->
+      <div id="tab-skin" class="tab-pane active">
+        <div class="card-box">
+          <div class="card-title">ملف السكن</div>
+          <input id="skin-file" type="file" accept="image/png" />
+          <div id="skin-name" class="panel-note">السكن الحالي: ./skin.png</div>
+          <button id="default-skin-btn" type="button">استعادة ./skin.png</button>
+        </div>
+
+        <div class="card-box">
+          <div class="card-title">عرض اليدين والمجسم</div>
+          <div class="btn-row">
+            <button id="slim-btn" type="button">عرض اليدين: 4px</button>
+            <button id="wire-btn" type="button">إطار: مطفأ</button>
+          </div>
+          <button id="layers3d-btn" type="button">طبقات 3D: مفعّل</button>
+          <label class="slider-row">عمق بروز 3D <input id="extrude" type="range" min="0.2" max="1.2" step="0.1" value="0.2"></label>
+        </div>
+      </div>
+
+      <!-- تبويب 2: رسم الفم بالبكسل -->
+      <div id="tab-mouth" class="tab-pane">
+        <div class="card-box">
+          <div class="row" style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="card-title">فم بكسل تفاعلي</span>
+            <button id="mouth-toggle-btn" type="button">الفم: مفعّل</button>
+          </div>
+          <div style="font-size:11px;color:var(--obs-muted);text-align:right;line-height:1.45;">
+            اضغط على بكسل أو بكسلين في وجه السكن لرسم الفم. يختفي تماماً عند السكوت ويرتفع طوله حتى <b>1 بكسل</b> مع الصوت.
+          </div>
+          <div class="pixel-editor-wrap">
+            <div id="face-grid" title="وجه السكن 8x8"></div>
+            <div style="display:flex;gap:8px;align-items:center;width:100%;justify-content:space-between;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;">
+                لون الفم <input id="mouth-color" type="color" value="#2a0d0d">
+              </label>
+              <button id="clear-mouth-btn" type="button">مسح الفم</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- تبويب 3: تزبيط المايك والالتقاط -->
+      <div id="tab-mic" class="tab-pane">
+        <div class="card-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="mic-live-badge" class="badge-pill">المايك متوقف</span>
+            <button id="mic-toggle-btn" type="button">تشغيل المايك</button>
+          </div>
+
+          <div class="meter-track" title="مستوى الصوت الحالي">
+            <div id="mic-meter-fill" class="meter-fill"></div>
+            <div id="mic-thresh-line" class="meter-thresh"></div>
+          </div>
+
+          <label class="slider-row">حد الالتقاط <input id="mic-thresh" type="range" min="0.01" max="0.35" step="0.01" value="0.06"></label>
+          <label class="slider-row">تضخيم الصوت <input id="mic-gain" type="range" min="0.5" max="4.0" step="0.1" value="1.6"></label>
+        </div>
+
+        <div class="card-box">
+          <div class="card-title">زر التقاط الصوت (Push-to-Talk)</div>
+          <div style="font-size:11px;color:var(--obs-muted);text-align:right;line-height:1.45;">
+            عند تفعيله، لن يلتقط المايك صوتك إلا أثناء ضغطك المستمر على الزر المحدد.
+          </div>
+          <div class="btn-row">
+            <button id="ptt-toggle-btn" type="button">الالتقاط: تلقائي</button>
+            <button id="ptt-bind-btn" type="button">الزر: KeyV</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
+  <!-- لوحة الخلفية -->
   <div id="bg-panel" class="side-panel" aria-label="إعدادات الخلفية">
     <div class="row">
       <strong>إعدادات الخلفية</strong>
@@ -343,7 +594,7 @@
   <script type="module">
     import * as THREE from "https://esm.sh/three@0.160.0";
 
-    const STORAGE_KEY = "mc_vtuber_settings_v4";
+    const STORAGE_KEY = "mc_vtuber_settings_v5";
     const DEFAULTS = {
       bgColor: "#ffffff",
       bgLabel: "أبيض",
@@ -357,14 +608,21 @@
       sens: 1.0,
       sx: 0.0,
       sy: 1.1,
-      neutralPitch: 0.25
+      neutralPitch: 0.25,
+      mouthEnabled: true,
+      mouthColor: "#2a0d0d",
+      mouthPixels: [{ x: 3, y: 6 }, { x: 4, y: 6 }],
+      micThreshold: 0.06,
+      micGain: 1.6,
+      pttEnabled: false,
+      pttKey: "KeyV"
     };
 
     const $ = (id) => document.getElementById(id);
     const toggleHudBtn = $("toggle-hud-btn");
-    const settingsBtn = $("settings-btn");
-    const settingsPanel = $("settings-panel");
-    const closeSettingsBtn = $("close-settings-btn");
+    const skinStudioBtn = $("skin-studio-btn");
+    const skinStudioModal = $("skin-studio-modal");
+    const closeStudioBtn = $("close-studio-btn");
     const skinFileInput = $("skin-file");
     const skinNameEl = $("skin-name");
     const defaultSkinBtn = $("default-skin-btn");
@@ -393,6 +651,20 @@
     const overlay = $("overlay");
     const octx = overlay.getContext("2d");
     const mcCanvas = $("mc");
+
+    // Mouth & Mic DOM
+    const faceGridEl = $("face-grid");
+    const mouthToggleBtn = $("mouth-toggle-btn");
+    const mouthColorInput = $("mouth-color");
+    const clearMouthBtn = $("clear-mouth-btn");
+    const micToggleBtn = $("mic-toggle-btn");
+    const micLiveBadge = $("mic-live-badge");
+    const micMeterFill = $("mic-meter-fill");
+    const micThreshLine = $("mic-thresh-line");
+    const micThreshInput = $("mic-thresh");
+    const micGainInput = $("mic-gain");
+    const pttToggleBtn = $("ptt-toggle-btn");
+    const pttBindBtn = $("ptt-bind-btn");
 
     const SKIN_URL = "./skin.png";
     let activeSkinBlobUrl = null;
@@ -456,6 +728,18 @@
     let neutralPitch = DEFAULTS.neutralPitch;
     let lastPitchRel = DEFAULTS.neutralPitch;
 
+    // Pixel Mouth & Mic State
+    let mouthEnabled = DEFAULTS.mouthEnabled;
+    let mouthColor = DEFAULTS.mouthColor;
+    let mouthPixels = DEFAULTS.mouthPixels.map(p => ({ ...p }));
+    let micThreshold = DEFAULTS.micThreshold;
+    let micGain = DEFAULTS.micGain;
+    let pttEnabled = DEFAULTS.pttEnabled;
+    let pttKey = DEFAULTS.pttKey;
+    let pttHeld = false;
+    let listeningForBind = false;
+    let mouthOpenCur = 0;
+
     const hideNativeOverlays = () => {
       skin.leftArm.visible = false;
       skin.rightArm.visible = false;
@@ -482,7 +766,14 @@
           sens: parseFloat(sensInput.value) || DEFAULTS.sens,
           sx: parseFloat(sxInput.value) || 0,
           sy: parseFloat(syInput.value) || 0,
-          neutralPitch
+          neutralPitch,
+          mouthEnabled,
+          mouthColor,
+          mouthPixels,
+          micThreshold,
+          micGain,
+          pttEnabled,
+          pttKey
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {}
@@ -492,9 +783,95 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return { ...DEFAULTS };
-        return { ...DEFAULTS, ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULTS,
+          ...parsed,
+          mouthPixels: Array.isArray(parsed.mouthPixels) ? parsed.mouthPixels : DEFAULTS.mouthPixels.map(p => ({ ...p }))
+        };
       } catch {
-        return { ...DEFAULTS };
+        return { ...DEFAULTS, mouthPixels: DEFAULTS.mouthPixels.map(p => ({ ...p })) };
+      }
+    }
+
+    // 3D Pixel Mouth Mesh Group attached to skin.head
+    const mouthGroup = new THREE.Group();
+    skin.head.add(mouthGroup);
+    const mouthUnitGeo = new THREE.BoxGeometry(1, 1, 0.16);
+    const mouthMat = new THREE.MeshBasicMaterial({ color: mouthColor });
+    let mouthMeshes = [];
+
+    function rebuildMouthMeshes() {
+      while (mouthMeshes.length) {
+        const m = mouthMeshes.pop();
+        mouthGroup.remove(m);
+      }
+      mouthMat.color.set(mouthColor);
+      if (!mouthEnabled || !mouthPixels.length) return;
+
+      for (const px of mouthPixels) {
+        const m = new THREE.Mesh(mouthUnitGeo, mouthMat);
+        // Head front face is at Z = +4, head origin is at neck (Y: 0 to 8), X: -4 to +4
+        m.position.set(-3.5 + px.x, 7.5 - px.y, 4.09);
+        m.scale.set(1, 0.001, 1);
+        m.visible = false;
+        mouthGroup.add(m);
+        mouthMeshes.push({ mesh: m, baseY: 7.5 - px.y });
+      }
+    }
+
+    function updateMouthVisual(openAmt) {
+      if (!mouthEnabled || !mouthMeshes.length || openAmt <= 0.01) {
+        for (const item of mouthMeshes) {
+          item.mesh.visible = false;
+        }
+        return;
+      }
+      // Max height = 1.0 skin pixel, anchored from top of pixel downward as it opens
+      const h = clamp(openAmt, 0.05, 1.0);
+      for (const item of mouthMeshes) {
+        item.mesh.visible = true;
+        item.mesh.scale.set(1, h, 1);
+        item.mesh.position.y = item.baseY + (0.5 - h * 0.5);
+      }
+    }
+
+    function renderFaceGrid(pixelsData) {
+      faceGridEl.innerHTML = "";
+      faceGridEl.style.setProperty("--mouth-preview-color", mouthColor);
+
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const cell = document.createElement("div");
+          cell.className = "px-cell";
+          let bg = "#d8a888";
+          if (pixelsData) {
+            // Head front face in 64x64 skin is at (8 + x, 8 + y)
+            const idx = ((8 + y) * 64 + (8 + x)) * 4;
+            const r = pixelsData[idx], g = pixelsData[idx + 1], b = pixelsData[idx + 2], a = pixelsData[idx + 3];
+            if (a > 20) bg = `rgb(${r},${g},${b})`;
+          }
+          cell.style.backgroundColor = bg;
+
+          const selectedIdx = mouthPixels.findIndex(p => p.x === x && p.y === y);
+          if (selectedIdx !== -1) cell.classList.add("mouth-selected");
+
+          cell.addEventListener("click", () => {
+            const idx = mouthPixels.findIndex(p => p.x === x && p.y === y);
+            if (idx !== -1) {
+              mouthPixels.splice(idx, 1);
+            } else {
+              // Keep up to 4 pixels max so user can draw 1, 2, or a small mouth
+              if (mouthPixels.length >= 4) mouthPixels.shift();
+              mouthPixels.push({ x, y });
+            }
+            rebuildMouthMeshes();
+            renderFaceGrid(lastSkinPixels);
+            saveSettings();
+          });
+
+          faceGridEl.appendChild(cell);
+        }
       }
     }
 
@@ -722,27 +1099,32 @@
       return ctx.getImageData(0, 0, 64, 64).data;
     }
 
+    let lastSkinPixels = null;
+
     function rebuild3DLayers() {
       clear3DLayers();
       hideNativeOverlays();
-      if (!loadedSkin || !layers3dEnabled) return;
+      if (!loadedSkin) return;
 
-      const pixels = getSkinPixels(loadedSkin);
+      lastSkinPixels = getSkinPixels(loadedSkin);
+      renderFaceGrid(lastSkinPixels);
+      if (!layers3dEnabled) return;
+
       const t = parseFloat(extrudeInput.value) || DEFAULTS.extrude;
       const wArm = armWidthPx;
 
-      attachVoxelToBone(skin.head, pixels, { ox: 32, oy: 0, w: 8, h: 8, d: 8, offsetY: 4 }, t);
-      attachVoxelToBone(skin.body, pixels, { ox: 16, oy: 32, w: 8, h: 12, d: 4, offsetY: -6 }, t * 0.65);
-      attachVoxelToBone(skin.leftLeg, pixels, { ox: 0, oy: 48, w: 4, h: 12, d: 4, offsetY: -6 }, t * 0.6);
-      attachVoxelToBone(skin.rightLeg, pixels, { ox: 0, oy: 32, w: 4, h: 12, d: 4, offsetY: -6 }, t * 0.6);
+      attachVoxelToBone(skin.head, lastSkinPixels, { ox: 32, oy: 0, w: 8, h: 8, d: 8, offsetY: 4 }, t);
+      attachVoxelToBone(skin.body, lastSkinPixels, { ox: 16, oy: 32, w: 8, h: 12, d: 4, offsetY: -6 }, t * 0.65);
+      attachVoxelToBone(skin.leftLeg, lastSkinPixels, { ox: 0, oy: 48, w: 4, h: 12, d: 4, offsetY: -6 }, t * 0.6);
+      attachVoxelToBone(skin.rightLeg, lastSkinPixels, { ox: 0, oy: 32, w: 4, h: 12, d: 4, offsetY: -6 }, t * 0.6);
 
       if (leftRig) {
-        attachVoxelToBone(leftRig.shoulder, pixels, { ox: 48, oy: 48, w: wArm, h: 12, d: 4, yStart: 0, yEnd: 6, offsetY: -6 }, t * 0.45);
-        attachVoxelToBone(leftRig.elbowPivot, pixels, { ox: 48, oy: 48, w: wArm, h: 12, d: 4, yStart: 6, yEnd: 12, offsetY: 0 }, t * 0.45);
+        attachVoxelToBone(leftRig.shoulder, lastSkinPixels, { ox: 48, oy: 48, w: wArm, h: 12, d: 4, yStart: 0, yEnd: 6, offsetY: -6 }, t * 0.45);
+        attachVoxelToBone(leftRig.elbowPivot, lastSkinPixels, { ox: 48, oy: 48, w: wArm, h: 12, d: 4, yStart: 6, yEnd: 12, offsetY: 0 }, t * 0.45);
       }
       if (rightRig) {
-        attachVoxelToBone(rightRig.shoulder, pixels, { ox: 40, oy: 32, w: wArm, h: 12, d: 4, yStart: 0, yEnd: 6, offsetY: -6 }, t * 0.45);
-        attachVoxelToBone(rightRig.elbowPivot, pixels, { ox: 40, oy: 32, w: wArm, h: 12, d: 4, yStart: 6, yEnd: 12, offsetY: 0 }, t * 0.45);
+        attachVoxelToBone(rightRig.shoulder, lastSkinPixels, { ox: 40, oy: 32, w: wArm, h: 12, d: 4, yStart: 0, yEnd: 6, offsetY: -6 }, t * 0.45);
+        attachVoxelToBone(rightRig.elbowPivot, lastSkinPixels, { ox: 40, oy: 32, w: wArm, h: 12, d: 4, yStart: 6, yEnd: 12, offsetY: 0 }, t * 0.45);
       }
     }
 
@@ -758,6 +1140,7 @@
       rightRig = createArmRig(makeArmMaterials(loadedSkin, false));
       armRoot.add(leftRig.shoulder, rightRig.shoulder);
       rebuild3DLayers();
+      rebuildMouthMeshes();
       snapArmsToRest();
     }
 
@@ -867,17 +1250,33 @@
       layers3dEnabled = Boolean(cfg.layers3dEnabled);
       wireframeMode = Boolean(cfg.wireframeMode);
 
+      mouthEnabled = cfg.mouthEnabled ?? DEFAULTS.mouthEnabled;
+      mouthColor = cfg.mouthColor || DEFAULTS.mouthColor;
+      mouthPixels = Array.isArray(cfg.mouthPixels) ? cfg.mouthPixels.map(p => ({ ...p })) : DEFAULTS.mouthPixels.map(p => ({ ...p }));
+      micThreshold = cfg.micThreshold ?? DEFAULTS.micThreshold;
+      micGain = cfg.micGain ?? DEFAULTS.micGain;
+      pttEnabled = Boolean(cfg.pttEnabled);
+      pttKey = cfg.pttKey || DEFAULTS.pttKey;
+
       extrudeInput.value = String(cfg.extrude ?? DEFAULTS.extrude);
       sensInput.value = String(cfg.sens ?? DEFAULTS.sens);
       sxInput.value = String(cfg.sx ?? DEFAULTS.sx);
       syInput.value = String(cfg.sy ?? DEFAULTS.sy);
 
+      mouthColorInput.value = mouthColor;
+      mouthToggleBtn.textContent = mouthEnabled ? "الفم: مفعّل" : "الفم: مطفأ";
+      micThreshInput.value = String(micThreshold);
+      micGainInput.value = String(micGain);
+      micThreshLine.style.left = `${clamp((micThreshold / 0.35) * 100, 0, 100)}%`;
+      pttToggleBtn.textContent = pttEnabled ? "الالتقاط: بالزر" : "الالتقاط: تلقائي";
+      pttBindBtn.textContent = `الزر: ${pttKey}`;
+
       previewEl.classList.toggle("cam-hidden", Boolean(cfg.camHidden));
       camBtn.textContent = cfg.camHidden ? "الكاميرا: مخفية" : "الكاميرا: ظاهرة";
       mirrorBtn.textContent = isMirrored ? "عكس: مفعّل" : "عكس: معطّل";
       legsBtn.textContent = legsOn ? "أرجل: خفيف" : "أرجل: ثابت";
-      slimBtn.textContent = `عرض: ${armWidthPx}px`;
-      layers3dBtn.textContent = layers3dEnabled ? "3D Layers: مفعّل" : "3D Layers: مطفأ";
+      slimBtn.textContent = `عرض اليدين: ${armWidthPx}px`;
+      layers3dBtn.textContent = layers3dEnabled ? "طبقات 3D: مفعّل" : "طبقات 3D: مطفأ";
       wireBtn.textContent = wireframeMode ? "إطار: مفعّل" : "إطار: مطفأ";
 
       if (activeBgBlobUrl) { URL.revokeObjectURL(activeBgBlobUrl); activeBgBlobUrl = null; }
@@ -888,6 +1287,8 @@
       bgNameEl.textContent = "الخلفية الحالية: " + (cfg.bgLabel || DEFAULTS.bgLabel);
 
       hasValidPose = false;
+      renderFaceGrid(lastSkinPixels);
+      rebuildMouthMeshes();
       if (rebuild) rebuildArms();
       else {
         hideNativeOverlays();
@@ -906,18 +1307,150 @@
       }
     })();
 
+    // Studio Modal & Tabs
+    skinStudioBtn.addEventListener("click", () => {
+      bgPanel.classList.remove("open");
+      skinStudioModal.classList.toggle("open");
+    });
+    closeStudioBtn.addEventListener("click", () => skinStudioModal.classList.remove("open"));
+
+    document.querySelectorAll(".studio-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".studio-tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        $(tab.dataset.tab).classList.add("active");
+      });
+    });
+
     toggleHudBtn.addEventListener("click", () => {
       const hidden = document.body.classList.toggle("hud-hidden");
       toggleHudBtn.textContent = hidden ? "إظهار الأزرار" : "إخفاء الأزرار";
       if (hidden) {
-        settingsPanel.classList.remove("open");
+        skinStudioModal.classList.remove("open");
         bgPanel.classList.remove("open");
       }
     });
-    settingsBtn.addEventListener("click", () => { bgPanel.classList.remove("open"); settingsPanel.classList.toggle("open"); });
-    closeSettingsBtn.addEventListener("click", () => settingsPanel.classList.remove("open"));
-    bgBtn.addEventListener("click", () => { settingsPanel.classList.remove("open"); bgPanel.classList.toggle("open"); });
+    bgBtn.addEventListener("click", () => {
+      skinStudioModal.classList.remove("open");
+      bgPanel.classList.toggle("open");
+    });
     closeBgBtn.addEventListener("click", () => bgPanel.classList.remove("open"));
+
+    // Mouth Controls
+    mouthToggleBtn.addEventListener("click", () => {
+      mouthEnabled = !mouthEnabled;
+      mouthToggleBtn.textContent = mouthEnabled ? "الفم: مفعّل" : "الفم: مطفأ";
+      rebuildMouthMeshes();
+      saveSettings();
+    });
+    mouthColorInput.addEventListener("input", () => {
+      mouthColor = mouthColorInput.value;
+      rebuildMouthMeshes();
+      renderFaceGrid(lastSkinPixels);
+      saveSettings();
+    });
+    clearMouthBtn.addEventListener("click", () => {
+      mouthPixels = [];
+      rebuildMouthMeshes();
+      renderFaceGrid(lastSkinPixels);
+      saveSettings();
+    });
+
+    // Web Audio API Mic Handling
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let micActive = false;
+    let micDataArray = null;
+
+    async function toggleMic() {
+      if (micActive) {
+        micActive = false;
+        if (micStream) {
+          micStream.getTracks().forEach(t => t.stop());
+          micStream = null;
+        }
+        micToggleBtn.textContent = "تشغيل المايك";
+        micLiveBadge.textContent = "المايك متوقف";
+        micLiveBadge.classList.remove("live");
+        micMeterFill.style.width = "0%";
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        const src = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        micDataArray = new Uint8Array(analyser.fftSize);
+        micActive = true;
+        micToggleBtn.textContent = "إيقاف المايك";
+        micLiveBadge.textContent = "المايك يعمل";
+        micLiveBadge.classList.add("live");
+      } catch (err) {
+        console.error(err);
+        micLiveBadge.textContent = "تعذر فتح المايك";
+      }
+    }
+
+    micToggleBtn.addEventListener("click", toggleMic);
+    micThreshInput.addEventListener("input", () => {
+      micThreshold = parseFloat(micThreshInput.value) || 0.06;
+      micThreshLine.style.left = `${clamp((micThreshold / 0.35) * 100, 0, 100)}%`;
+      saveSettings();
+    });
+    micGainInput.addEventListener("input", () => {
+      micGain = parseFloat(micGainInput.value) || 1.6;
+      saveSettings();
+    });
+
+    pttToggleBtn.addEventListener("click", () => {
+      pttEnabled = !pttEnabled;
+      pttToggleBtn.textContent = pttEnabled ? "الالتقاط: بالزر" : "الالتقاط: تلقائي";
+      saveSettings();
+    });
+    pttBindBtn.addEventListener("click", () => {
+      listeningForBind = true;
+      pttBindBtn.textContent = "اضغط أي زر...";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (listeningForBind) {
+        e.preventDefault();
+        pttKey = e.code;
+        listeningForBind = false;
+        pttBindBtn.textContent = `الزر: ${pttKey}`;
+        saveSettings();
+        return;
+      }
+      if (e.code === pttKey) pttHeld = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === pttKey) pttHeld = false;
+    });
+
+    function sampleMicVolume() {
+      if (!micActive || !analyser || !micDataArray) return 0;
+      if (pttEnabled && !pttHeld) {
+        micMeterFill.style.width = "0%";
+        return 0;
+      }
+      analyser.getByteTimeDomainData(micDataArray);
+      let sum = 0;
+      for (let i = 0; i < micDataArray.length; i++) {
+        const v = (micDataArray[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / micDataArray.length);
+      micMeterFill.style.width = `${clamp((rms / 0.35) * 100, 0, 100)}%`;
+
+      if (rms < micThreshold) return 0;
+      return clamp((rms - micThreshold) * 6.5 * micGain, 0, 1.0);
+    }
 
     bgColorInput.addEventListener("input", () => {
       if (activeBgBlobUrl) { URL.revokeObjectURL(activeBgBlobUrl); activeBgBlobUrl = null; }
@@ -979,13 +1512,13 @@
     });
     slimBtn.addEventListener("click", () => {
       armWidthPx = armWidthPx === 4 ? 3 : 4;
-      slimBtn.textContent = `عرض: ${armWidthPx}px`;
+      slimBtn.textContent = `عرض اليدين: ${armWidthPx}px`;
       rebuildArms();
       saveSettings();
     });
     layers3dBtn.addEventListener("click", () => {
       layers3dEnabled = !layers3dEnabled;
-      layers3dBtn.textContent = layers3dEnabled ? "3D Layers: مفعّل" : "3D Layers: مطفأ";
+      layers3dBtn.textContent = layers3dEnabled ? "طبقات 3D: مفعّل" : "طبقات 3D: مطفأ";
       rebuildArms();
       saveSettings();
     });
@@ -1161,6 +1694,12 @@
         resetTargets();
         if (!hasValidPose || now - lastPoseTime > 1200) drawOverlay(null);
       }
+
+      // Smooth audio mouth height (0 when silent, max 1.0 skin pixel when loud)
+      const mouthTarget = sampleMicVolume();
+      const kMouth = 1 - Math.exp(-dt * 28);
+      mouthOpenCur = lerp(mouthOpenCur, mouthTarget, kMouth);
+      updateMouthVisual(mouthOpenCur);
 
       const k = 1 - Math.exp(-dt * 16);
       const kArm = 1 - Math.exp(-dt * 22);
