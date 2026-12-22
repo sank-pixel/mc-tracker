@@ -230,7 +230,7 @@
       white-space: nowrap;
     }
 
-    /* Skin Studio Modal (تزبيط السكن) */
+    /* Skin Studio Modal */
     #skin-studio-modal {
       position: fixed;
       top: 12px;
@@ -465,6 +465,7 @@
 
       <div class="dock-section">المصدر والتتبع</div>
       <button id="cam-btn" type="button">الكاميرا: ظاهرة</button>
+      <button id="ray-btn" type="button">خط الاتجاه: مفعّل</button>
       <div class="btn-row">
         <button id="mirror-btn" type="button">عكس: مفعّل</button>
         <button id="legs-btn" type="button">أرجل: خفيف</button>
@@ -491,7 +492,6 @@
     </div>
 
     <div class="studio-modal-body">
-      <!-- تبويب 1: السكن و 3D وعرض اليدين -->
       <div id="tab-skin" class="tab-pane active">
         <div class="card-box">
           <div class="card-title">ملف السكن</div>
@@ -511,7 +511,6 @@
         </div>
       </div>
 
-      <!-- تبويب 2: رسم الفم بالبكسل -->
       <div id="tab-mouth" class="tab-pane">
         <div class="card-box">
           <div class="row" style="display:flex;justify-content:space-between;align-items:center;">
@@ -533,7 +532,6 @@
         </div>
       </div>
 
-      <!-- تبويب 3: تزبيط المايك والالتقاط -->
       <div id="tab-mic" class="tab-pane">
         <div class="card-box">
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -594,11 +592,12 @@
   <script type="module">
     import * as THREE from "https://esm.sh/three@0.160.0";
 
-    const STORAGE_KEY = "mc_vtuber_settings_v5";
+    const STORAGE_KEY = "mc_vtuber_settings_v6";
     const DEFAULTS = {
       bgColor: "#ffffff",
       bgLabel: "أبيض",
       camHidden: false,
+      rayEnabled: true,
       mirrored: true,
       legsOn: true,
       armWidthPx: 4,
@@ -636,6 +635,7 @@
     const statusEl = $("status");
     const calibBtn = $("calib-btn");
     const camBtn = $("cam-btn");
+    const rayBtn = $("ray-btn");
     const mirrorBtn = $("mirror-btn");
     const legsBtn = $("legs-btn");
     const slimBtn = $("slim-btn");
@@ -652,7 +652,6 @@
     const octx = overlay.getContext("2d");
     const mcCanvas = $("mc");
 
-    // Mouth & Mic DOM
     const faceGridEl = $("face-grid");
     const mouthToggleBtn = $("mouth-toggle-btn");
     const mouthColorInput = $("mouth-color");
@@ -723,12 +722,12 @@
     let armWidthPx = DEFAULTS.armWidthPx;
     let wireframeMode = DEFAULTS.wireframeMode;
     let layers3dEnabled = DEFAULTS.layers3dEnabled;
+    let rayEnabled = DEFAULTS.rayEnabled;
     let isMirrored = DEFAULTS.mirrored;
     let legsOn = DEFAULTS.legsOn;
     let neutralPitch = DEFAULTS.neutralPitch;
     let lastPitchRel = DEFAULTS.neutralPitch;
 
-    // Pixel Mouth & Mic State
     let mouthEnabled = DEFAULTS.mouthEnabled;
     let mouthColor = DEFAULTS.mouthColor;
     let mouthPixels = DEFAULTS.mouthPixels.map(p => ({ ...p }));
@@ -757,6 +756,7 @@
           bgColor: bgColorInput.value,
           bgLabel: activeBgBlobUrl ? bgNameEl.textContent.replace(/^الخلفية الحالية:\s*/, "") : (bgColorInput.value === "#ffffff" ? "أبيض" : bgColorInput.value),
           camHidden: previewEl.classList.contains("cam-hidden"),
+          rayEnabled,
           mirrored: isMirrored,
           legsOn,
           armWidthPx,
@@ -794,7 +794,6 @@
       }
     }
 
-    // 3D Pixel Mouth Mesh Group attached to skin.head
     const mouthGroup = new THREE.Group();
     skin.head.add(mouthGroup);
     const mouthUnitGeo = new THREE.BoxGeometry(1, 1, 0.16);
@@ -811,7 +810,6 @@
 
       for (const px of mouthPixels) {
         const m = new THREE.Mesh(mouthUnitGeo, mouthMat);
-        // Head front face is at Z = +4, head origin is at neck (Y: 0 to 8), X: -4 to +4
         m.position.set(-3.5 + px.x, 7.5 - px.y, 4.09);
         m.scale.set(1, 0.001, 1);
         m.visible = false;
@@ -822,12 +820,9 @@
 
     function updateMouthVisual(openAmt) {
       if (!mouthEnabled || !mouthMeshes.length || openAmt <= 0.01) {
-        for (const item of mouthMeshes) {
-          item.mesh.visible = false;
-        }
+        for (const item of mouthMeshes) item.mesh.visible = false;
         return;
       }
-      // Max height = 1.0 skin pixel, anchored from top of pixel downward as it opens
       const h = clamp(openAmt, 0.05, 1.0);
       for (const item of mouthMeshes) {
         item.mesh.visible = true;
@@ -835,6 +830,8 @@
         item.mesh.position.y = item.baseY + (0.5 - h * 0.5);
       }
     }
+
+    let lastSkinPixels = null;
 
     function renderFaceGrid(pixelsData) {
       faceGridEl.innerHTML = "";
@@ -846,7 +843,6 @@
           cell.className = "px-cell";
           let bg = "#d8a888";
           if (pixelsData) {
-            // Head front face in 64x64 skin is at (8 + x, 8 + y)
             const idx = ((8 + y) * 64 + (8 + x)) * 4;
             const r = pixelsData[idx], g = pixelsData[idx + 1], b = pixelsData[idx + 2], a = pixelsData[idx + 3];
             if (a > 20) bg = `rgb(${r},${g},${b})`;
@@ -858,10 +854,8 @@
 
           cell.addEventListener("click", () => {
             const idx = mouthPixels.findIndex(p => p.x === x && p.y === y);
-            if (idx !== -1) {
-              mouthPixels.splice(idx, 1);
-            } else {
-              // Keep up to 4 pixels max so user can draw 1, 2, or a small mouth
+            if (idx !== -1) mouthPixels.splice(idx, 1);
+            else {
               if (mouthPixels.length >= 4) mouthPixels.shift();
               mouthPixels.push({ x, y });
             }
@@ -1017,42 +1011,32 @@
       for (let v = yStart; v < yEnd; v++) {
         for (let u = 0; u < w; u++) {
           const col = sample(ox + d + u, oy + d + v);
-          if (col !== null) {
-            boxes.push({ col, x: -hx + u + 0.5, y: hy - v - 0.5 + offsetY, z: hz + t * 0.5, sx: 1, sy: 1, sz: t });
-          }
+          if (col !== null) boxes.push({ col, x: -hx + u + 0.5, y: hy - v - 0.5 + offsetY, z: hz + t * 0.5, sx: 1, sy: 1, sz: t });
         }
       }
       for (let v = yStart; v < yEnd; v++) {
         for (let u = 0; u < w; u++) {
           const col = sample(ox + d + w + d + (w - 1 - u), oy + d + v);
-          if (col !== null) {
-            boxes.push({ col, x: -hx + u + 0.5, y: hy - v - 0.5 + offsetY, z: -hz - t * 0.5, sx: 1, sy: 1, sz: t });
-          }
+          if (col !== null) boxes.push({ col, x: -hx + u + 0.5, y: hy - v - 0.5 + offsetY, z: -hz - t * 0.5, sx: 1, sy: 1, sz: t });
         }
       }
       for (let v = yStart; v < yEnd; v++) {
         for (let u = 0; u < d; u++) {
           const col = sample(ox + u, oy + d + v);
-          if (col !== null) {
-            boxes.push({ col, x: -hx - t * 0.5, y: hy - v - 0.5 + offsetY, z: -hz + u + 0.5, sx: t, sy: 1, sz: 1 });
-          }
+          if (col !== null) boxes.push({ col, x: -hx - t * 0.5, y: hy - v - 0.5 + offsetY, z: -hz + u + 0.5, sx: t, sy: 1, sz: 1 });
         }
       }
       for (let v = yStart; v < yEnd; v++) {
         for (let u = 0; u < d; u++) {
           const col = sample(ox + d + w + u, oy + d + v);
-          if (col !== null) {
-            boxes.push({ col, x: hx + t * 0.5, y: hy - v - 0.5 + offsetY, z: hz - u - 0.5, sx: t, sy: 1, sz: 1 });
-          }
+          if (col !== null) boxes.push({ col, x: hx + t * 0.5, y: hy - v - 0.5 + offsetY, z: hz - u + 0.5, sx: t, sy: 1, sz: 1 });
         }
       }
       if (yStart === 0) {
         for (let v = 0; v < d; v++) {
           for (let u = 0; u < w; u++) {
             const col = sample(ox + d + u, oy + v);
-            if (col !== null) {
-              boxes.push({ col, x: -hx + u + 0.5, y: hy + t * 0.5 + offsetY, z: -hz + v + 0.5, sx: 1, sy: t, sz: 1 });
-            }
+            if (col !== null) boxes.push({ col, x: -hx + u + 0.5, y: hy + t * 0.5 + offsetY, z: -hz + v + 0.5, sx: 1, sy: t, sz: 1 });
           }
         }
       }
@@ -1060,9 +1044,7 @@
         for (let v = 0; v < d; v++) {
           for (let u = 0; u < w; u++) {
             const col = sample(ox + d + w + u, oy + v);
-            if (col !== null) {
-              boxes.push({ col, x: -hx + u + 0.5, y: -hy - t * 0.5 + offsetY, z: hz - v - 0.5, sx: 1, sy: t, sz: 1 });
-            }
+            if (col !== null) boxes.push({ col, x: -hx + u + 0.5, y: -hy - t * 0.5 + offsetY, z: hz - v + 0.5, sx: 1, sy: t, sz: 1 });
           }
         }
       }
@@ -1098,8 +1080,6 @@
       ctx.drawImage(img, 0, 0, 64, 64);
       return ctx.getImageData(0, 0, 64, 64).data;
     }
-
-    let lastSkinPixels = null;
 
     function rebuild3DLayers() {
       clear3DLayers();
@@ -1244,6 +1224,7 @@
       filters = {};
       neutralPitch = cfg.neutralPitch ?? DEFAULTS.neutralPitch;
       lastPitchRel = neutralPitch;
+      rayEnabled = Boolean(cfg.rayEnabled ?? DEFAULTS.rayEnabled);
       isMirrored = Boolean(cfg.mirrored);
       legsOn = Boolean(cfg.legsOn);
       armWidthPx = cfg.armWidthPx === 3 ? 3 : 4;
@@ -1273,6 +1254,7 @@
 
       previewEl.classList.toggle("cam-hidden", Boolean(cfg.camHidden));
       camBtn.textContent = cfg.camHidden ? "الكاميرا: مخفية" : "الكاميرا: ظاهرة";
+      rayBtn.textContent = rayEnabled ? "خط الاتجاه: مفعّل" : "خط الاتجاه: مطفأ";
       mirrorBtn.textContent = isMirrored ? "عكس: مفعّل" : "عكس: معطّل";
       legsBtn.textContent = legsOn ? "أرجل: خفيف" : "أرجل: ثابت";
       slimBtn.textContent = `عرض اليدين: ${armWidthPx}px`;
@@ -1307,7 +1289,6 @@
       }
     })();
 
-    // Studio Modal & Tabs
     skinStudioBtn.addEventListener("click", () => {
       bgPanel.classList.remove("open");
       skinStudioModal.classList.toggle("open");
@@ -1337,7 +1318,6 @@
     });
     closeBgBtn.addEventListener("click", () => bgPanel.classList.remove("open"));
 
-    // Mouth Controls
     mouthToggleBtn.addEventListener("click", () => {
       mouthEnabled = !mouthEnabled;
       mouthToggleBtn.textContent = mouthEnabled ? "الفم: مفعّل" : "الفم: مطفأ";
@@ -1357,7 +1337,6 @@
       saveSettings();
     });
 
-    // Web Audio API Mic Handling
     let audioCtx = null;
     let analyser = null;
     let micStream = null;
@@ -1500,6 +1479,11 @@
       camBtn.textContent = hidden ? "الكاميرا: مخفية" : "الكاميرا: ظاهرة";
       saveSettings();
     });
+    rayBtn.addEventListener("click", () => {
+      rayEnabled = !rayEnabled;
+      rayBtn.textContent = rayEnabled ? "خط الاتجاه: مفعّل" : "خط الاتجاه: مطفأ";
+      saveSettings();
+    });
     mirrorBtn.addEventListener("click", () => {
       isMirrored = !isMirrored;
       mirrorBtn.textContent = isMirrored ? "عكس: مفعّل" : "عكس: معطّل";
@@ -1569,6 +1553,54 @@
       }
     })();
 
+    function drawGazeRay(N) {
+      if (!rayEnabled || !N?.[0] || !N?.[7] || !N?.[8]) return;
+      if (N[0].v < 0.4) return;
+
+      const noseX = N[0].x * overlay.width;
+      const noseY = N[0].y * overlay.height;
+      const midX = ((N[7].x + N[8].x) * 0.5) * overlay.width;
+      const midY = ((N[7].y + N[8].y) * 0.5) * overlay.height;
+
+      let dx = noseX - midX;
+      let dy = noseY - midY;
+      const len = Math.hypot(dx, dy);
+      if (len < 1.5) {
+        dx = 0;
+        dy = 1;
+      } else {
+        dx /= len;
+        dy /= len;
+      }
+
+      const endX = noseX + dx * 64;
+      const endY = noseY + dy * 64;
+
+      octx.save();
+      octx.strokeStyle = "#38bdf8";
+      octx.fillStyle = "#38bdf8";
+      octx.lineWidth = 2.5;
+
+      octx.beginPath();
+      octx.moveTo(midX, midY);
+      octx.lineTo(endX, endY);
+      octx.stroke();
+
+      const angle = Math.atan2(dy, dx);
+      const headLen = 9;
+      octx.beginPath();
+      octx.moveTo(endX, endY);
+      octx.lineTo(endX - headLen * Math.cos(angle - Math.PI / 6), endY - headLen * Math.sin(angle - Math.PI / 6));
+      octx.lineTo(endX - headLen * Math.cos(angle + Math.PI / 6), endY - headLen * Math.sin(angle + Math.PI / 6));
+      octx.closePath();
+      octx.fill();
+
+      octx.beginPath();
+      octx.arc(noseX, noseY, 3.5, 0, Math.PI * 2);
+      octx.fill();
+      octx.restore();
+    }
+
     function drawOverlay(N) {
       octx.clearRect(0, 0, overlay.width, overlay.height);
       if (!N) return;
@@ -1582,6 +1614,7 @@
         octx.lineTo(N[j].x * overlay.width, N[j].y * overlay.height);
         octx.stroke();
       }
+      drawGazeRay(N);
     }
 
     const IDX = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26];
@@ -1681,7 +1714,7 @@
 
       const warmedUp = (now - bootTime) > 1800;
 
-      if (landmarker && cam.readyState >= 2 && cam.currentTime !== lastT && now - lastD >= 22) {
+      if (landmarker && cam.readyState >= 2 && cam.currentTime !== lastT && now - lastD >= 66) {
         lastT = cam.currentTime;
         lastD = now;
         try {
@@ -1695,7 +1728,6 @@
         if (!hasValidPose || now - lastPoseTime > 1200) drawOverlay(null);
       }
 
-      // Smooth audio mouth height (0 when silent, max 1.0 skin pixel when loud)
       const mouthTarget = sampleMicVolume();
       const kMouth = 1 - Math.exp(-dt * 28);
       mouthOpenCur = lerp(mouthOpenCur, mouthTarget, kMouth);
